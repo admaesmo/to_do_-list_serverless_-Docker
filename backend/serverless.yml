@@ -1,0 +1,283 @@
+service: todolist-serverless-app
+
+frameworkVersion: '3'
+
+provider:
+  name: aws
+  runtime: python3.11
+  region: ${env:AWS_REGION, 'us-east-1'}
+  stage: ${env:STAGE, 'dev'}
+  httpApi:
+    cors: true
+  
+  # ConfiguraciИn de IAM para permitir acceso a DynamoDB y logs
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:Query
+            - dynamodb:Scan
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:UpdateItem
+            - dynamodb:DeleteItem
+          Resource: "arn:aws:dynamodb:${aws:region}:*:table/${self:custom.tableName}"
+        - Effect: Allow
+          Action:
+            - logs:CreateLogGroup
+            - logs:CreateLogStream
+            - logs:PutLogEvents
+          Resource: "arn:aws:logs:${aws:region}:*:*"
+        - Effect: Allow
+          Action:
+            - s3:GetObject
+            - s3:PutObject
+            - s3:DeleteObject
+          Resource: "arn:aws:s3:::${self:custom.bucketName}/*"
+
+custom:
+  tableName: 'TodosTable-${sls:stage}'
+  bucketName: 'todolist-frontend-${sls:stage}-${aws:accountId}'
+  pythonRequirements:
+    dockerizePip: true
+
+functions:
+  # FunciИn para manejar todas las operaciones CRUD de la To-Do List
+  api:
+    handler: handler.lambda_handler
+    environment:
+      TODOS_TABLE: ${self:custom.tableName}
+      DYNAMODB_ENDPOINT: ${env:AWS_ENDPOINT_URL, ''}
+    events:
+      - httpApi:
+          path: /todos
+          method: GET
+      - httpApi:
+          path: /todos
+          method: POST
+      - httpApi:
+          path: /todos/{id}
+          method: GET
+      - httpApi:
+          path: /todos/{id}
+          method: PUT
+      - httpApi:
+          path: /todos/{id}
+          method: DELETE
+
+resources:
+  Resources:
+    # Tabla DynamoDB para almacenar las tareas
+    TodosTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:custom.tableName}
+        BillingMode: PAY_PER_REQUEST  # Modo de facturaciИn bajo demanda (ideal para bajo uso)
+        AttributeDefinitions:
+          - AttributeName: id
+            AttributeType: S
+        KeySchema:
+          - AttributeName: id
+            KeyType: HASH
+        Tags:
+          - Key: Environment
+            Value: ${sls:stage}
+          - Key: Application
+            Value: todolist-serverless
+
+    # Bucket S3 para alojar el frontend estケtico
+    FrontendBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName: ${self:custom.bucketName}
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: false
+          BlockPublicPolicy: false
+          IgnorePublicAcls: false
+          RestrictPublicBuckets: false
+        WebsiteConfiguration:
+          IndexDocument: index.html
+          ErrorDocument: index.html  # Para manejo de rutas de SPA
+        Tags:
+          - Key: Environment
+            Value: ${sls:stage}
+          - Key: Application
+            Value: todolist-serverless
+
+    # PolВtica de bucket para permitir acceso pВblico de lectura
+    FrontendBucketPolicy:
+      Type: AWS::S3::BucketPolicy
+      Properties:
+        Bucket:
+          Ref: FrontendBucket
+        PolicyDocument:
+          Statement:
+            - Sid: PublicReadGetObject
+              Effect: Allow
+              Principal: '*'
+              Action: s3:GetObject
+              Resource: arn:aws:s3:::${self:custom.bucketName}/*
+
+    # Grupo de seguridad para EC2
+    EC2SecurityGroup:
+      Type: AWS::EC2::SecurityGroup
+      Properties:
+        GroupDescription: Security group for TodoList EC2 instance
+        VpcId:
+          Ref: VPC
+        SecurityGroupIngress:
+          - IpProtocol: tcp
+            FromPort: 22
+            ToPort: 22
+            CidrIp: 0.0.0.0/0  # Permitir SSH desde cualquier lugar (cambiar en producciИn)
+          - IpProtocol: tcp
+            FromPort: 80
+            ToPort: 80
+            CidrIp: 0.0.0.0/0
+          - IpProtocol: tcp
+            FromPort: 443
+            ToPort: 443
+            CidrIp: 0.0.0.0/0
+        Tags:
+          - Key: Name
+            Value: ${self:service}-${sls:stage}-EC2-SG
+
+    # VPC para la infraestructura
+    VPC:
+      Type: AWS::EC2::VPC
+      Properties:
+        CidrBlock: 10.0.0.0/16
+        EnableDnsSupport: true
+        EnableDnsHostnames: true
+        Tags:
+          - Key: Name
+            Value: ${self:service}-${sls:stage}-VPC
+
+    # Subred pВblica
+    PublicSubnet:
+      Type: AWS::EC2::Subnet
+      Properties:
+        VpcId:
+          Ref: VPC
+        CidrBlock: 10.0.1.0/24
+        MapPublicIpOnLaunch: true
+        AvailabilityZone: ${aws:region}a
+        Tags:
+          - Key: Name
+            Value: ${self:service}-${sls:stage}-PublicSubnet
+
+    # Internet Gateway
+    InternetGateway:
+      Type: AWS::EC2::InternetGateway
+      Properties:
+        Tags:
+          - Key: Name
+            Value: ${self:service}-${sls:stage}-IGW
+
+    # Adjuntar Internet Gateway a la VPC
+    AttachGateway:
+      Type: AWS::EC2::VPCGatewayAttachment
+      Properties:
+        VpcId:
+          Ref: VPC
+        InternetGatewayId:
+          Ref: InternetGateway
+
+    # Tabla de rutas pВblica
+    PublicRouteTable:
+      Type: AWS::EC2::RouteTable
+      Properties:
+        VpcId:
+          Ref: VPC
+        Tags:
+          - Key: Name
+            Value: ${self:service}-${sls:stage}-PublicRouteTable
+
+    # Ruta pВblica
+    PublicRoute:
+      Type: AWS::EC2::Route
+      DependsOn: AttachGateway
+      Properties:
+        RouteTableId:
+          Ref: PublicRouteTable
+        DestinationCidrBlock: 0.0.0.0/0
+        GatewayId:
+          Ref: InternetGateway
+
+    # Asociar tabla de rutas con subred
+    SubnetRouteTableAssociation:
+      Type: AWS::EC2::SubnetRouteTableAssociation
+      Properties:
+        SubnetId:
+          Ref: PublicSubnet
+        RouteTableId:
+          Ref: PublicRouteTable
+
+    # Instancia EC2 (requisito mВnimo del proyecto)
+    MinimalEC2Instance:
+      Type: AWS::EC2::Instance
+      Properties:
+        ImageId: "{{resolve:ssm:/aws/service/ami-amazon-linux-latest/amzn2-ami-hvm-x86_64-gp2}}"  # Amazon Linux 2 (última) via SSM
+        InstanceType: t2.micro  # Elegible para capa gratuita
+        SubnetId:
+          Ref: PublicSubnet
+        SecurityGroupIds:
+          - Ref: EC2SecurityGroup
+        Tags:
+          - Key: Name
+            Value: ${self:service}-${sls:stage}-MinimalEC2
+        # Detener la instancia inmediatamente despuВs de iniciar (cumple con "puede estar apagada")
+        UserData:
+          Fn::Base64: |
+            #!/bin/bash
+            echo "EC2 instance initialized for TodoList project" > /var/log/todolist-init.log
+            # Apagar la instancia despuВs de 1 minuto
+            shutdown -h +1
+
+  # Outputs para facilitar la referencia a los recursos creados
+  Outputs:
+    TodosTableName:
+      Description: Nombre de la tabla DynamoDB
+      Value:
+        Ref: TodosTable
+      Export:
+        Name: ${self:service}-${sls:stage}-TodosTable
+
+    FrontendBucketName:
+      Description: Nombre del bucket S3 para el frontend
+      Value:
+        Ref: FrontendBucket
+      Export:
+        Name: ${self:service}-${sls:stage}-FrontendBucket
+
+    FrontendBucketUrl:
+      Description: URL del sitio web alojado en S3
+      Value:
+        Fn::GetAtt: [FrontendBucket, WebsiteURL]
+      Export:
+        Name: ${self:service}-${sls:stage}-FrontendBucketUrl
+
+    VPCId:
+      Description: ID de la VPC creada
+      Value:
+        Ref: VPC
+      Export:
+        Name: ${self:service}-${sls:stage}-VPC
+
+    PublicSubnetId:
+      Description: ID de la subred pВblica
+      Value:
+        Ref: PublicSubnet
+      Export:
+        Name: ${self:service}-${sls:stage}-PublicSubnet
+
+    EC2InstanceId:
+      Description: ID de la instancia EC2
+      Value:
+        Ref: MinimalEC2Instance
+      Export:
+        Name: ${self:service}-${sls:stage}-EC2Instance
+
+plugins:
+  - serverless-python-requirements

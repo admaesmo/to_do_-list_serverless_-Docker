@@ -1,0 +1,62 @@
+list-serverless-app-prod --query "Stacks[0].Outputs"                                                                                   [
+    {
+        "OutputKey": "VPCId",
+        "OutputValue": "vpc-0daaf50a50a8de267",
+        "Description": "ID de la VPC creada",
+        "ExportName": "todolist-serverless-app-prod-VPC"
+    },
+    {
+        "OutputKey": "TodosTableName",
+        "OutputValue": "TodosTable-prod",
+        "Description": "Nombre de la tabla DynamoDB",
+        "ExportName": "todolist-serverless-app-prod-TodosTable"
+    },
+    {
+        "OutputKey": "FrontendBucketName",
+        "OutputValue": "todolist-frontend-prod-617652084652",
+        "Description": "Nombre del bucket S3 para el frontend",
+        "ExportName": "todolist-serverless-app-prod-FrontendBucket"
+    },
+    {
+        "OutputKey": "PublicSubnetId",
+        "OutputValue": "subnet-007dc49a314eca2d3",
+        "Description": "ID de la subred p?blica",
+        "ExportName": "todolist-serverless-app-prod-PublicSubnet"
+    },
+    {
+        "OutputKey": "FrontendBucketUrl",
+        "OutputValue": "http://todolist-frontend-prod-617652084652.s3-website-us-east-1.amazonaws.com",
+        "Description": "URL del sitio web alojado en S3",
+        "ExportName": "todolist-serverless-app-prod-FrontendBucketUrl"
+    },
+    {
+        "OutputKey": "ApiLambdaFunctionQualifiedArn",
+        "OutputValue": "arn:aws:lambda:us-east-1:617652084652:function:todolist-serverless-app-prod-api:1",
+        "Description": "Current Lambda function version",
+        "ExportName": "sls-todolist-serverless-app-prod-ApiLambdaFunctionQualifiedArn"
+    },
+    {
+        "OutputKey": "EC2InstanceId",
+        "OutputValue": "i-042555c57ac4bdabe",
+        "Description": "ID de la instancia EC2",
+        "ExportName": "todolist-serverless-app-prod-EC2Instance"
+    },
+    {
+        "OutputKey": "HttpApiId",
+        "OutputValue": "hcx6wcmhya",
+        "Description": "Id of the HTTP API",
+        "ExportName": "sls-todolist-serverless-app-prod-HttpApiId"
+    },
+    {
+        "OutputKey": "ServerlessDeploymentBucketName",
+        "OutputValue": "todolist-serverless-app-p-serverlessdeploymentbuck-yge6xl0tubie",
+        "ExportName": "sls-todolist-serverless-app-prod-ServerlessDeploymentBucketName"
+    },
+    {
+        "OutputKey": "HttpApiUrl",
+        "OutputValue": "https://hcx6wcmhya.execute-api.us-east-1.amazonaws.com",
+        "Description": "URL of the HTTP API",
+        "ExportName": "sls-todolist-serverless-app-prod-HttpApiUrl"
+    }
+]
+

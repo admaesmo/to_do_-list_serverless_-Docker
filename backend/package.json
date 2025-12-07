@@ -1,0 +1,49 @@
+{
+  "name": "todolist-serverless-app",
+  "version": "1.0.0",
+  "description": "Aplicación ToDo List con arquitectura serverless en AWS",
+  "main": "handler.py",
+  "scripts": {
+    "dev": "cd ../docker && docker compose up -d backend dynamodb-local",
+    "dev:all": "cd ../docker && docker compose up -d",
+    "dev:down": "cd ../docker && docker compose down",
+    "dev:logs": "cd ../docker && docker compose logs -f",
+    "dev:logs:backend": "cd ../docker && docker compose logs -f backend",
+    "dev:logs:frontend": "cd ../docker && docker compose logs -f frontend",
+    "dev:logs:localstack": "cd ../docker && docker compose logs -f localstack",
+    "deploy:dev": "serverless deploy --stage dev --region us-east-1",
+    "deploy:prod": "serverless deploy --stage prod --region us-east-1",
+    "deploy:function": "serverless deploy function -f api",
+    "remove": "serverless remove --stage prod --region us-east-1",
+    "logs": "serverless logs -f api --stage prod",
+    "test:api": "curl -X GET http://localhost:3001/todos",
+    "test:api:create": "curl -X POST http://localhost:3001/todos -H \"Content-Type: application/json\" -d '{\"text\": \"Tarea de prueba\"}'",
+    "build:frontend": "cd ../frontend && pnpm build",
+    "deploy:frontend": "cd ../frontend && pnpm build && aws s3 sync dist/public s3://todolist-frontend-prod-123456789/ --delete",
+    "info": "serverless info --stage prod",
+    "validate": "serverless validate",
+    "clean": "rm -rf .serverless node_modules dist build",
+    "install:all": "pnpm install && cd ../frontend && pnpm install"
+  },
+  "keywords": [
+    "serverless",
+    "aws",
+    "lambda",
+    "dynamodb",
+    "s3",
+    "api-gateway",
+    "todo",
+    "react"
+  ],
+  "author": "Cloud Computing - UDEA 2025",
+  "license": "MIT",
+  "devDependencies": {
+    "serverless": "^3.38.0",
+    "serverless-python-requirements": "^6.0.0",
+    "serverless-plugin-tracing": "2.0.0"
+  },
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
+  }
+}
