@@ -291,6 +291,14 @@ export default function Home() {
           )}
         </div>
       </main>
+
+      {/* Footer */}
+      <footer className="border-t border-border bg-card">
+        <div className="container py-6 text-center text-sm text-muted-foreground">
+          <p className="font-semibold text-foreground">Cloud Computing - Departamento de Ingeniería de Sistemas, Universidad de Antioquia</p>
+          <p className="mt-1">Integrantes: Adrián Espinosa, John Edison Zapata, Prof. Juan Arango</p>
+        </div>
+      </footer>
     </div>
   );
 }
